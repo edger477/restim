@@ -31,3 +31,29 @@ class HighPass:
     def shift_input(self, delta):
         # future inputs will read `delta` lower, adjust the state so the output stays continuous
         self.zi = self.zi + self.b[0] * delta
+
+class VariableRateHighPass:
+    """
+    1st order high-pass for samples that arrive at irregular intervals.
+    """
+    def __init__(self, bandlimit):
+        self.bandlimit = bandlimit
+        self.last_input = None
+        self.last_output = 0.0
+
+    def update(self, data, dt):
+        """
+        :param data: new sample
+        :param dt: seconds since the previous sample
+        """
+        if self.last_input is None:
+            self.last_input = data
+        alpha = np.exp(-2 * np.pi * self.bandlimit * max(dt, 0))
+        self.last_output = alpha * (self.last_output + data - self.last_input)
+        self.last_input = data
+        return self.last_output
+
+    def shift_input(self, delta):
+        # future inputs will read `delta` lower
+        if self.last_input is not None:
+            self.last_input -= delta
