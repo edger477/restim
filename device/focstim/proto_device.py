@@ -24,7 +24,7 @@ from stim_math.audio_gen.base_classes import RemoteGenerationAlgorithm
 
 from device.focstim.focstim_rpc_pb2 import Response
 from device.focstim.messages_pb2 import ResponseCapabilitiesGet, ResponseFirmwareVersion
-from device.focstim.constants_pb2 import OutputMode
+from device.focstim.constants_pb2 import ButtonState, OutputMode
 from stim_math.sensors.as5311 import AS5311Data
 
 from stim_math.sensors.imu import IMUData
@@ -520,8 +520,8 @@ class FOCStimProtoDevice(QObject, OutputDevice):
             PressureData(notif.pressure)
         )
 
-    def handle_notification_button_press(self, notif: NotificationBoot):
-        pass
+    def handle_notification_button_press(self, notif: NotificationButtonPress):
+        self.new_button_data.emit(notif.state == ButtonState.BUTTON_DOWN)
 
     def handle_notification_debug_string(self, notif: NotificationDebugString):
         logger.warning(notif.message)
@@ -548,6 +548,7 @@ class FOCStimProtoDevice(QObject, OutputDevice):
     new_as5311_sensor_data = Signal(AS5311Data)
     new_uptime_data = Signal(float)     # seconds since the device booted
     new_pressure_sensor_data = Signal(PressureData)
+    new_button_data = Signal(bool)      # True when pressed, False when released
     new_battery_data = Signal(float)  # TODO: more battery stats
     new_device_volume_data = Signal(float)
     new_resistance_data = Signal(complex, complex, complex, complex)

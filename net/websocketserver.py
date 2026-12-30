@@ -6,6 +6,7 @@ from PySide6.QtNetwork import QHostAddress
 
 from net.tcode import TCodeCommand
 from net.websocket_as5311 import WebsocketAS5311Handler
+from net.websocket_button import WebsocketButtonHandler
 from net.websocket_imu import WebsocketIMUHandler
 from net.websocket_pressure import WebsocketPressureHandler
 from net.websocket_tcode import WebsocketTCodeHandler
@@ -68,6 +69,11 @@ class WebSocketServer(QtCore.QObject):
             self.transmit_imu_data.connect(handler.transmit_imu_data)
             handler.disconnected.connect(self.clientDisconnected)
             self.handlers.append(handler)
+        elif path == '/sensors/button':
+            handler = WebsocketButtonHandler(websocket)
+            self.transmit_button_data.connect(handler.transmit_button_data)
+            handler.disconnected.connect(self.clientDisconnected)
+            self.handlers.append(handler)
         else:
             logger.warning(f"404 not found: {path}")
             websocket.close()
@@ -76,6 +82,8 @@ class WebSocketServer(QtCore.QObject):
         self.handlers = [handler for handler in self.handlers if handler.is_connected()]
 
     new_tcode_command = QtCore.Signal(TCodeCommand)
+
+    transmit_button_data = Signal(bool)
 
     transmit_as5311_data = Signal(AS5311Data)
     incoming_as5311_data = Signal(AS5311Data)

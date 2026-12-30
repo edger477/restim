@@ -573,6 +573,7 @@ class Window(QMainWindow, Ui_MainWindow):
 
                 output_device.new_imu_sensor_data.connect(self.websocket_server.transmit_imu_data)
                 output_device.new_pressure_sensor_data.connect(self.websocket_server.transmit_pressure_data)
+                output_device.new_button_data.connect(self.websocket_server.transmit_button_data)
 
                 output_device.new_battery_data.connect(self.battery_bar.setValue)
                 output_device.new_device_volume_data.connect(self.update_device_volume)
