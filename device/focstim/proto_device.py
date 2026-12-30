@@ -24,7 +24,7 @@ from stim_math.audio_gen.base_classes import RemoteGenerationAlgorithm
 
 from device.focstim.focstim_rpc_pb2 import Response
 from device.focstim.messages_pb2 import ResponseCapabilitiesGet, ResponseFirmwareVersion
-from device.focstim.constants_pb2 import ButtonState, OutputMode
+from device.focstim.constants_pb2 import AxisType, ButtonState, OutputMode
 from stim_math.sensors.as5311 import AS5311Data
 
 from stim_math.sensors.imu import IMUData
@@ -34,6 +34,22 @@ logger = logging.getLogger('restim.focstim')
 
 teleplot_addr = "127.0.0.1"
 teleplot_port = 47269
+
+STIMULATION_REPORT_INTERVAL = 0.1   # seconds
+STIMULATION_REPORT_AXES = {
+    AxisType.AXIS_WAVEFORM_AMPLITUDE_AMPS: 'amplitude_amps',
+    AxisType.AXIS_CARRIER_FREQUENCY_HZ: 'carrier_frequency_hz',
+    AxisType.AXIS_PULSE_FREQUENCY_HZ: 'pulse_frequency_hz',
+    AxisType.AXIS_PULSE_WIDTH_IN_CYCLES: 'pulse_width_cycles',
+    AxisType.AXIS_PULSE_RISE_TIME_CYCLES: 'pulse_rise_time_cycles',
+    AxisType.AXIS_PULSE_INTERVAL_RANDOM_PERCENT: 'pulse_interval_random',
+    AxisType.AXIS_POSITION_ALPHA: 'alpha',
+    AxisType.AXIS_POSITION_BETA: 'beta',
+    AxisType.AXIS_ELECTRODE_1_POWER: 'e1',
+    AxisType.AXIS_ELECTRODE_2_POWER: 'e2',
+    AxisType.AXIS_ELECTRODE_3_POWER: 'e3',
+    AxisType.AXIS_ELECTRODE_4_POWER: 'e4',
+}
 
 FOCSTIM_VERSION_MAJOR = 2
 FOCSTIM_VERSION_MINIMUM_MINOR = 0
@@ -62,6 +78,8 @@ class FOCStimProtoDevice(QObject, OutputDevice):
 
         self.updates_sent = 0
         self.last_update = time.time()
+        self.last_stimulation_report = 0
+        self.device_volume = None   # unknown until the device reports it
 
         self.update_timer = QTimer()
         self.update_timer.setInterval(int(1000 // 60))
@@ -362,6 +380,17 @@ class FOCStimProtoDevice(QObject, OutputDevice):
                 self.updates_sent += 1
 
         self.old_dict = new_dict
+        self.report_stimulation(new_dict)
+
+    def report_stimulation(self, axes: dict):
+        now = time.monotonic()
+        if now - self.last_stimulation_report < STIMULATION_REPORT_INTERVAL:
+            return
+        self.last_stimulation_report = now
+        data = {name: float(axes[axis]) for axis, name in STIMULATION_REPORT_AXES.items() if axis in axes}
+        # the device multiplies the amplitude by its own volume
+        data['device_volume'] = self.device_volume
+        self.new_stimulation_data.emit(data)
 
     def clear_dirty_params(self):
         self.old_dict = {}
@@ -392,6 +421,7 @@ class FOCStimProtoDevice(QObject, OutputDevice):
             self.teleplot.write_metrics(
                 pot=notif.volume
             )
+        self.device_volume = notif.volume
         self.new_device_volume_data.emit(notif.volume)
 
     def handle_notification_currents(self, notif: NotificationCurrents):
@@ -537,6 +567,7 @@ class FOCStimProtoDevice(QObject, OutputDevice):
     new_as5311_sensor_data = Signal(AS5311Data)
     new_pressure_sensor_data = Signal(PressureData)
     new_button_data = Signal(bool)      # True when pressed, False when released
+    new_stimulation_data = Signal(dict) # parameters as sent to the device
     new_battery_data = Signal(float)  # TODO: more battery stats
     new_device_volume_data = Signal(float)
     new_resistance_data = Signal(complex, complex, complex, complex)

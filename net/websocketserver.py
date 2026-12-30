@@ -9,6 +9,7 @@ from net.websocket_as5311 import WebsocketAS5311Handler
 from net.websocket_button import WebsocketButtonHandler
 from net.websocket_imu import WebsocketIMUHandler
 from net.websocket_pressure import WebsocketPressureHandler
+from net.websocket_stimulation import WebsocketStimulationHandler
 from net.websocket_tcode import WebsocketTCodeHandler
 from qt_ui import settings
 from stim_math.sensors.as5311 import AS5311Data
@@ -74,6 +75,11 @@ class WebSocketServer(QtCore.QObject):
             self.transmit_button_data.connect(handler.transmit_button_data)
             handler.disconnected.connect(self.clientDisconnected)
             self.handlers.append(handler)
+        elif path == '/sensors/stimulation':
+            handler = WebsocketStimulationHandler(websocket)
+            self.transmit_stimulation_data.connect(handler.transmit_stimulation_data)
+            handler.disconnected.connect(self.clientDisconnected)
+            self.handlers.append(handler)
         else:
             logger.warning(f"404 not found: {path}")
             websocket.close()
@@ -84,6 +90,7 @@ class WebSocketServer(QtCore.QObject):
     new_tcode_command = QtCore.Signal(TCodeCommand)
 
     transmit_button_data = Signal(bool)
+    transmit_stimulation_data = Signal(dict)
 
     transmit_as5311_data = Signal(AS5311Data)
     incoming_as5311_data = Signal(AS5311Data)
