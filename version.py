@@ -1,1 +1,1 @@
-VERSION = "v1.67+arousal"
+VERSION = "v1.67+arousal.2"
