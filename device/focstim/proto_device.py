@@ -403,6 +403,11 @@ class FOCStimProtoDevice(QObject, OutputDevice):
         data['device_volume'] = self.device_volume
         self.new_stimulation_data.emit(data)
 
+    def report_measured(self, values: dict):
+        # reported by the device every 50 pulses, in amps, watts, ohms
+        values = {name: float(value) for name, value in values.items() if np.isfinite(value)}
+        self.new_stimulation_data.emit({'measured': values})
+
     def clear_dirty_params(self):
         self.old_dict = {}
 
@@ -451,6 +456,11 @@ class FOCStimProtoDevice(QObject, OutputDevice):
                 power_total=notif.output_power,
                 power_skin=notif.output_power_skin,
             )
+        self.report_measured({
+            'rms_a': notif.rms_a, 'rms_b': notif.rms_b, 'rms_c': notif.rms_c, 'rms_d': notif.rms_d,
+            'peak_a': notif.peak_a, 'peak_b': notif.peak_b, 'peak_c': notif.peak_c, 'peak_d': notif.peak_d,
+            'power_total': notif.output_power, 'power_skin': notif.output_power_skin,
+        })
 
     def handle_notification_output_resistance(self, notif: NotificationOutputResistance):
         a = notif.resistance_a + 1j * notif.reluctance_a
@@ -490,6 +500,10 @@ class FOCStimProtoDevice(QObject, OutputDevice):
                 skin_d_imag=np.imag(d),
             )
         self.new_resistance_data.emit(a, b, c, d)
+        self.report_measured({
+            'skin_r_a': a.real, 'skin_r_b': b.real, 'skin_r_c': c.real, 'skin_r_d': d.real,
+            'skin_x_a': a.imag, 'skin_x_b': b.imag, 'skin_x_c': c.imag, 'skin_x_d': d.imag,
+        })
 
     def handle_notification_system_stats(self, notif: NotificationSystemStats):
         if notif.HasField('esc1'):
@@ -519,6 +533,11 @@ class FOCStimProtoDevice(QObject, OutputDevice):
                 usage_voltage=notif.voltage_utilization,
             )
         self.new_utilization_data.emit(notif.transformer_utilization, notif.voltage_utilization)
+        self.report_measured({
+            'pulse_frequency_hz': notif.actual_pulse_frequency,
+            'voltage_utilization': notif.voltage_utilization,
+            'transformer_utilization': notif.transformer_utilization,
+        })
 
     def handle_notification_battery(self, notif: NotificationBattery):
         if self.teleplot:
@@ -579,7 +598,7 @@ class FOCStimProtoDevice(QObject, OutputDevice):
     new_uptime_data = Signal(float)     # seconds since the device booted
     new_pressure_sensor_data = Signal(PressureData)
     new_button_data = Signal(bool)      # True when pressed, False when released
-    new_stimulation_data = Signal(dict) # parameters as sent to the device
+    new_stimulation_data = Signal(dict) # parameters as sent to the device, or {'measured': ...}
     new_battery_data = Signal(float)  # TODO: more battery stats
     new_device_volume_data = Signal(float)
     new_resistance_data = Signal(complex, complex, complex, complex)

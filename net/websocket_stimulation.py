@@ -7,7 +7,9 @@ from PySide6.QtWebSockets import QWebSocket
 
 class WebsocketStimulationHandler(QObject):
     """
-    Reports the signal parameters as sent to the FOC-Stim. Send only, incoming messages are ignored.
+    Reports the signal parameters as sent to the FOC-Stim, and in separate messages
+    {"measured": {...}} what the device reports back: current, power and skin resistance.
+    Send only, incoming messages are ignored.
     """
     def __init__(self, websocket: QWebSocket):
         super().__init__()
